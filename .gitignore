@@ -1,0 +1,10 @@
+node_modules
+.wrangler
+.dev.vars
+.superpowers
+config.yaml
+# Local deploy configs, e.g. wrangler.mycompany.jsonc / config.mycompany.yaml
+wrangler.*.jsonc
+config.*.yaml
+!config.example.yaml
+.local

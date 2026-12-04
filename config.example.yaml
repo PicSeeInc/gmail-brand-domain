@@ -1,0 +1,21 @@
+# Gmail Brand Domains configuration.
+# Upload to KV (binding GBD_CONFIG, key "config.yaml"), e.g.:
+#   wrangler kv key put --binding GBD_CONFIG config.yaml --path config.yaml --remote
+confirmBaseUrl: https://gbd.brand.example   # public URL of this Worker (shared by all domains)
+delaySeconds: 60
+timeZone: Asia/Taipei # for times shown in confirmation mails; default UTC
+domains:
+  - domain: brand.example
+    # bridgeDomain: relay.example # receive on another domain (gbd@relay.example) but send as brand.example
+    bridge: gbd                  # bridge mailbox local part: gbd@brand.example (default gbd)
+    users:
+      - email: alice@gmail.example
+        identities:
+          - service              # a plain name, or { name, displayName }
+          - { name: gina, displayName: Gina from Brand }
+      - email: dave@gmail.example
+        identities: [ray]
+  - domain: example.com
+    users:
+      - email: alice@gmail.example
+        identities: [hello]

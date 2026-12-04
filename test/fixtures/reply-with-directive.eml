@@ -1,0 +1,54 @@
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=gmail.example header.s=20230601 header.b=AbCd; dmarc=pass header.from=gmail.example policy.dmarc=none; spf=pass (mx.cloudflare.net: domain of alice@gmail.example designates 209.85.0.1 as permitted sender) smtp.mailfrom=alice@gmail.example
+MIME-Version: 1.0
+From: Alice <alice@gmail.example>
+To: gbd+gina@brand.example
+Subject: =?UTF-8?B?UmU6IOWgseWDueipouWVjw==?=
+Message-ID: <CAuser123@mail.gmail.example>
+In-Reply-To: <orig@bank.example>
+References: <first@bank.example> <orig@bank.example>
+Date: Thu, 3 Dec 2026 10:00:00 +0800
+Content-Type: multipart/mixed; boundary="mixed"
+
+--mixed
+Content-Type: multipart/related; boundary="related"
+
+--related
+Content-Type: multipart/alternative; boundary="alt"
+
+--alt
+Content-Type: text/plain; charset="UTF-8"
+Content-Transfer-Encoding: base64
+
+dG86IGFteUBleGFtcGxlLmNvbQ0KY2M6IGJvYkBleGFtcGxlLmNvbQ0KDQrmgqjlpb3vvIzpmYTk
+u7boq4vmn6XmlLbjgIJbaW1hZ2U6IGxvZ29dDQoNCuael+Wtn+eRqSA8MTEyMjEwMkB0YWlzaGlu
+YmFuay5jb20udHc+IOaWvCAyMDI25bm0MTLmnIgy5pel6YCx5LiJIOS4i+WNiDE6NDXlr6vpgZPv
+vJoNCg0KPiDoq4vmj5DkvpvloLHlg7kNCg==
+--alt
+Content-Type: text/html; charset="UTF-8"
+Content-Transfer-Encoding: base64
+
+PGRpdiBkaXI9Imx0ciI+dG86IDxhIGhyZWY9Im1haWx0bzphbXlAZXhhbXBsZS5jb20iPmFteUBl
+eGFtcGxlLmNvbTwvYT48ZGl2PmNjOiBib2JAZXhhbXBsZS5jb208L2Rpdj48ZGl2Pjxicj48L2Rp
+dj48ZGl2PuaCqOWlve+8jOmZhOS7tuiri+afpeaUtuOAgjxpbWcgc3JjPSJjaWQ6aWlfbG9nbzAx
+IiBhbHQ9ImxvZ28iPjwvZGl2PjwvZGl2Pjxicj48ZGl2IGNsYXNzPSJnbWFpbF9xdW90ZSI+PGRp
+diBkaXI9Imx0ciIgY2xhc3M9ImdtYWlsX2F0dHIiPuael+Wtn+eRqSAmbHQ7PGEgaHJlZj0ibWFp
+bHRvOjExMjIxMDJAdGFpc2hpbmJhbmsuY29tLnR3Ij4xMTIyMTAyQHRhaXNoaW5iYW5rLmNvbS50
+dzwvYT4mZ3Q7IOaWvCAyMDI25bm0MTLmnIgy5pel6YCx5LiJIOS4i+WNiDE6NDXlr6vpgZPvvJo8
+YnI+PC9kaXY+PGJsb2NrcXVvdGUgY2xhc3M9ImdtYWlsX3F1b3RlIj7oq4vmj5DkvpvloLHlg7k8
+L2Jsb2NrcXVvdGU+PC9kaXY+DQo=
+--alt--
+--related
+Content-Type: image/png; name="logo.png"
+Content-Disposition: inline; filename="logo.png"
+Content-Transfer-Encoding: base64
+Content-ID: <ii_logo01>
+
+iVBORyBmYWtl
+--related--
+--mixed
+Content-Type: application/pdf; name="quote.pdf"
+Content-Disposition: attachment; filename="quote.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQgZmFrZSBxdW90ZQ==
+--mixed--

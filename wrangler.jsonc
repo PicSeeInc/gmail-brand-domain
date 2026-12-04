@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gmail-brand-domains",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // Public URL of the confirmation page; must match confirmBaseUrl in config.yaml.
+  "routes": [{ "pattern": "gbd.example.com", "custom_domain": true }],
+  // Create once with: wrangler kv namespace create GBD_CONFIG
+  // then paste the returned id here.
+  "kv_namespaces": [{ "binding": "GBD_CONFIG", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }],
+  // Create once with: wrangler r2 bucket create gmail-brand-domains-pending
+  "r2_buckets": [{ "binding": "GBD_PENDING", "bucket_name": "gmail-brand-domains-pending" }],
+  "durable_objects": {
+    "bindings": [{ "name": "PENDING_MAIL", "class_name": "PendingMail" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PendingMail"] }]
+  // Secret (never commit): wrangler secret put SENDGRID_API_KEY
+  // Local dev: put SENDGRID_API_KEY=... in .dev.vars
+}

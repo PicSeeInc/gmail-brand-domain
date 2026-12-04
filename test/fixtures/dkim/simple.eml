@@ -1,0 +1,20 @@
+DKIM-Signature: v=1; a=rsa-sha256; c=simple/simple; d=gmail.example;
+ h=Message-ID: Date: Subject: To: From; q=dns/txt; s=test; t=1796263200;
+ bh=ohlqhLOojkPWpjyOsmALVu4LuLE7H9mK+gQ0HROyzJE=;
+ b=d3m/4KMA/m9KJ3S5vZ3dCvqEuUj9lCEFdI3MNWBIF7GK5GDPYnKhy81knmjmEnCc1ZxApe73t
+ Tv5tgbsS+odxJAwuRoOvyaw6u1ab6w7SCZpT4rq7FnfR6feimI8kIT+CM0Fa6xfXrFxL8CWGEXu
+ bt7rTYJosi2oeFimL6o+oZePf/KWO1kBufeDgCpKdTJb004KXXKl2uSumpOHLiDaX/7AROZi8br
+ f+QHfdXEUBLg+kR777r5ADjPTsOmsUeNGCQHdxzy/FKoyd/7tzo4Ie2I9awPSdjnCeph6tGesaT
+ ebv58uvJXpWYz3ZrxkOe64HYIKolDC79Euypl0nYh2zg==
+From: Alice <alice@gmail.example>
+To: gbd@brand.example
+Subject: hello  there
+Date: Thu, 3 Dec 2026 10:00:00 +0800
+Message-ID: <plain1@mail.gmail.example>
+Content-Type: text/plain; charset=UTF-8
+
+to: amy@example.com 	
+
+Hi   there
+
+

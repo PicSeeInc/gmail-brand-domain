@@ -1,0 +1,15 @@
+# Gmail Brand Domains configuration.
+# Upload to KV (binding GBD_CONFIG, key "config.yaml"), e.g.:
+#   wrangler kv key put --binding GBD_CONFIG config.yaml --path config.yaml --remote
+domain: brand.example
+bridge: gbd                  # bridge mailbox local part: gbd@brand.example
+notifyFrom: gbd-bot          # retired key: still accepted, ignored
+confirmBaseUrl: https://gbd.brand.example
+delaySeconds: 60
+users:
+  - email: alice@gmail.example
+    identities:
+      - service              # a plain name, or { name, displayName }
+      - { name: gina, displayName: Gina from Brand }
+  - email: dave@gmail.example
+    identities: [ray]

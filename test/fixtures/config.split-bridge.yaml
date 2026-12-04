@@ -1,0 +1,7 @@
+confirmBaseUrl: https://gbd.relay.example
+domains:
+  - domain: brand.example
+    bridgeDomain: relay.example
+    users:
+      - email: alice@gmail.example
+        identities: [service, gina]

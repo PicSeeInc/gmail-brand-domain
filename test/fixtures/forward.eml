@@ -1,0 +1,31 @@
+From: alice@gmail.example
+To: gbd+service@brand.example
+Subject: Fwd: Re: 報價
+Message-ID: <CAfwd001@mail.gmail.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset="UTF-8"
+
+轉給客戶～
+
+---------- Forwarded message ---------
+寄件者： 王小明 <ming@client.example>
+Date: 2026年11月6日週五 下午4:24
+Subject: Re: 報價
+To: Brand Team <service@brand.example>
+Cc: 陳大文 <tai@client.example>, 李美美 <may@client.example>, 林小芳 <
+chiling@client.example>
+
+你好，請提供報價。
+
+Brand Team <service@brand.example> 於 2026年11月3日週二 下午1:06寫道：
+
+> 好的
+
+--b1
+Content-Type: text/html; charset="UTF-8"
+
+<div dir="ltr"><div>轉給客戶～</div><br><br><div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">---------- Forwarded message ---------<br>寄件者： <strong class="gmail_sendername" dir="auto">王小明</strong> <span dir="auto">&lt;ming@client.example&gt;</span><br>Date: 2026年11月6日週五 下午4:24<br>Subject: Re: 報價<br>To: Brand Team &lt;<a href="mailto:service@brand.example">service@brand.example</a>&gt;<br>Cc: 陳大文 &lt;<a href="mailto:tai@client.example">tai@client.example</a>&gt;, 李美美 &lt;<a href="mailto:may@client.example">may@client.example</a>&gt;, 林小芳 &lt;<a href="mailto:chiling@client.example">chiling@client.example</a>&gt;<br></div><br><br><div dir="ltr"><div>你好，請提供報價。</div><div class="gmail_quote"><div dir="ltr" class="gmail_attr">Brand Team &lt;service@brand.example&gt; 於 2026年11月3日週二 下午1:06寫道：<br></div><blockquote class="gmail_quote">好的</blockquote></div></div></div></div>
+--b1--
