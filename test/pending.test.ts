@@ -130,6 +130,55 @@ describe("PendingMail", () => {
     expect(rec.error).toBe("payload missing");
   });
 
+  it("hold stops the countdown until resumed", async () => {
+    const { id, stub } = await createPending();
+    expect(await stub.hold()).toMatchObject({ status: "pending", held: true });
+    expect(await runDurableObjectAlarm(stub)).toBe(false);
+    expect(provider.sent).toHaveLength(0);
+
+    const before = Date.now();
+    const resumed = await stub.resume();
+    expect(resumed).toMatchObject({ status: "pending", held: false });
+    expect(resumed.deadline).toBeGreaterThanOrEqual(before + 60_000);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(provider.sent[0].recipients.to).toEqual(["amy@example.com"]);
+    expect(await env.GBD_PENDING.get(`pending/${id}.json`)).toBeNull();
+  });
+
+  it("updateRecipients changes who gets the mail and restarts the countdown", async () => {
+    const { id, stub } = await createPending(Date.now() + 5_000);
+    await stub.hold();
+    const recipients = { to: ["new@x.example"], cc: ["amy@example.com"], bcc: ["hidden@x.example"] };
+    const before = Date.now();
+    const updated = await stub.updateRecipients(recipients);
+    expect(updated).toMatchObject({ status: "pending", held: false, recipients });
+    expect(updated.deadline).toBeGreaterThanOrEqual(before + 60_000);
+    const stored = (await (await env.GBD_PENDING.get(`pending/${id}.json`))!.json()) as OutgoingMail;
+    expect(stored.recipients).toEqual(recipients);
+
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(provider.sent[0].recipients).toEqual(recipients);
+  });
+
+  it("updateRecipients drops the html part when a new Bcc address is visible in it", async () => {
+    const id = newId();
+    await env.GBD_PENDING.put(`pending/${id}.json`, JSON.stringify({ ...payload, html: "<p>cc hidden@x.example</p>", text: undefined }));
+    const stub = env.PENDING_MAIL.getByName(id);
+    await stub.create({ id, deadline: Date.now() + 60_000, userEmail: "alice@gmail.example", notifyAddress: "gina@brand.example", fromAddress: "gina@brand.example", subject: "s", recipients: payload.recipients });
+    await stub.updateRecipients({ to: ["amy@example.com"], cc: [], bcc: ["hidden@x.example"] });
+    const stored = (await (await env.GBD_PENDING.get(`pending/${id}.json`))!.json()) as OutgoingMail;
+    expect(stored.html).toBeUndefined();
+    expect(stored.text).toContain("hidden@x.example"); // the text part is kept (from the html) so the mail is not empty
+  });
+
+  it("does not change a mail that was already sent", async () => {
+    const { stub } = await createPending();
+    await stub.sendNow();
+    const after = await stub.updateRecipients({ to: ["new@x.example"], cc: [], bcc: [] });
+    expect(after).toMatchObject({ status: "sent", recipients: payload.recipients });
+    expect((await stub.hold()).held).toBeFalsy();
+  });
+
   it("getRecord returns null for an unknown id", async () => {
     expect(await env.PENDING_MAIL.getByName(newId()).getRecord()).toBeNull();
   });

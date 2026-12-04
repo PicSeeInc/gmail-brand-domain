@@ -154,4 +154,54 @@ describe("confirmation page", () => {
     const id = await createPending();
     expect((await SELF.fetch(`${base}/c/${id}/preview`, { method: "POST" })).status).toBe(405);
   });
+
+  describe("editing recipients", () => {
+    const post = (id: string, action: string, body?: unknown, type = "application/json") =>
+      SELF.fetch(`${base}/c/${id}/${action}`, {
+        method: "POST",
+        headers: body === undefined ? {} : { "Content-Type": type },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+
+    it("holds, then saves new recipients and restarts the countdown", async () => {
+      const id = await createPending();
+      expect(await (await post(id, "hold")).json()).toMatchObject({ status: "pending", held: true });
+      expect(await (await SELF.fetch(`${base}/c/${id}/status`)).json()).toMatchObject({ held: true });
+
+      const res = await post(id, "recipients", { to: ["new@x.example"], cc: ["amy@example.com"], bcc: [] });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { held: boolean; remainingMs: number; recipients: unknown };
+      expect(body).toMatchObject({ status: "pending", held: false, recipients: { to: ["new@x.example"], cc: ["amy@example.com"], bcc: [] } });
+      expect(body.remainingMs).toBeGreaterThan(55_000);
+    });
+
+    it("resumes the countdown without changes", async () => {
+      const id = await createPending();
+      await post(id, "hold");
+      expect(await (await post(id, "resume")).json()).toMatchObject({ status: "pending", held: false });
+    });
+
+    it("refuses invalid recipients with a reason and changes nothing", async () => {
+      const id = await createPending();
+      const res = await post(id, "recipients", { to: ["oops"], cc: [], bcc: [] });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: expect.stringContaining("oops") });
+      expect((await env.PENDING_MAIL.getByName(id).getRecord())?.recipients.to).toEqual(["amy@example.com"]);
+    });
+
+    it("only accepts JSON posts", async () => {
+      const id = await createPending();
+      expect((await post(id, "recipients", { to: ["a@x.example"] }, "text/plain")).status).toBe(415);
+      expect((await SELF.fetch(`${base}/c/${id}/recipients`)).status).toBe(405);
+      expect((await SELF.fetch(`${base}/c/${id}/hold`)).status).toBe(405);
+    });
+
+    it("refuses changes once the mail is sent", async () => {
+      const id = await createPending();
+      await post(id, "send");
+      const res = await post(id, "recipients", { to: ["new@x.example"] });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ status: "sent" });
+    });
+  });
 });

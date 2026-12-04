@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./env";
+import { htmlToText } from "./body";
 import { errorMail } from "./notify";
 import { createProvider } from "./providers";
 import type { MailProvider, OutgoingMail } from "./providers/types";
@@ -20,7 +21,13 @@ export interface PendingRecord {
   recipients: Recipients;
   inReplyTo?: string;
   error?: string;
+  /** The countdown is paused while the user edits the recipients. */
+  held?: boolean;
+  /** Auto-send delay, used when the countdown restarts after an edit. */
+  delayMs?: number;
 }
+
+const DEFAULT_DELAY_MS = 60_000;
 
 export const payloadKey = (id: string) => `pending/${id}.json`;
 
@@ -55,6 +62,59 @@ export class PendingMail extends DurableObject<Env> {
       const updated = { ...record, status: next };
       await this.write(updated);
       return { record: updated, moved: true };
+    });
+  }
+
+  /** Runs `change` on a pending record atomically; returns the (possibly unchanged) record. */
+  private update(change: (record: PendingRecord) => Promise<PendingRecord | null>): Promise<PendingRecord> {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const record = await this.read();
+      if (!record) throw new Error("pending mail not found");
+      if (record.status !== "pending") return record;
+      const next = await change(record);
+      if (!next) return record;
+      await this.write(next);
+      return next;
+    });
+  }
+
+  private async restartCountdown(record: PendingRecord): Promise<PendingRecord> {
+    const deadline = Date.now() + (record.delayMs ?? DEFAULT_DELAY_MS);
+    await this.ctx.storage.setAlarm(deadline);
+    return { ...record, held: false, deadline };
+  }
+
+  /** Pauses the countdown while the user edits; nothing is sent until saved, resumed or sent. */
+  hold(): Promise<PendingRecord> {
+    return this.update(async (record) => {
+      if (record.held) return null;
+      await this.ctx.storage.deleteAlarm();
+      return { ...record, held: true };
+    });
+  }
+
+  /** Restarts the full countdown after a hold without changes. */
+  resume(): Promise<PendingRecord> {
+    return this.update(async (record) => (record.held ? this.restartCountdown(record) : null));
+  }
+
+  /** Replaces the recipients (already validated) and restarts the full countdown. */
+  updateRecipients(recipients: Recipients): Promise<PendingRecord> {
+    return this.update(async (record) => {
+      const object = await this.env.GBD_PENDING.get(payloadKey(record.id));
+      if (!object) throw new Error("payload missing");
+      const mail = (await object.json()) as OutgoingMail;
+      mail.recipients = recipients;
+      // Same rule as when composing: never let Bcc recipients be visible in the html part.
+      if (mail.html && recipients.bcc.length) {
+        const visible = htmlToText(mail.html).toLowerCase();
+        if (recipients.bcc.some((a) => visible.includes(a))) {
+          mail.text ??= htmlToText(mail.html);
+          delete mail.html;
+        }
+      }
+      await this.env.GBD_PENDING.put(payloadKey(record.id), JSON.stringify(mail));
+      return this.restartCountdown({ ...record, recipients });
     });
   }
 

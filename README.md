@@ -44,6 +44,13 @@ unless you cancel. Sending goes through SendGrid; providers are pluggable.
    and a countdown. When it reaches zero the mail is sent. The preview runs in a
    sandbox: no scripts, and remote images (e.g. tracking pixels in quoted mail)
    are not loaded.
+
+   The recipients are editable on the page, Gmail style: click × to remove one,
+   type an address and press Enter to add one (To, Cc or Bcc). The first change
+   pauses the countdown, so nothing goes out half-edited. **Save** applies the
+   changes and restarts the countdown; **Discard** restores the recipients and
+   resumes it. A paused mail is not sent until you save, discard or press
+   Send now.
 4. If no recipient can be found, or sending fails, you get a `[Not sent]` mail
    instead. Nothing is guessed or sent.
 

@@ -203,7 +203,7 @@ export function parseQuotedSender(text: string): string | null {
 }
 
 /** A bridge address of any configured domain (never a real recipient). */
-function isBridgeAddress(address: string, cfg: GbdConfig): boolean {
+export function isBridgeAddress(address: string, cfg: GbdConfig): boolean {
   const at = address.lastIndexOf("@");
   const host = address.slice(at + 1);
   const base = address.slice(0, at).split("+")[0];
@@ -258,4 +258,34 @@ export function resolveRecipients(text: string, cfg: GbdConfig, own: string[] = 
     return { ok: false, reason: `The sender in the quoted mail (${quoted}) is you or the bridge. Add a to: line with the recipients.` };
   }
   return { ok: false, reason: "No recipient found. Start the body with a to: line, or reply to a mail so Gmail quotes its sender." };
+}
+
+export const MAX_EDITED_RECIPIENTS = 50;
+
+export type EditResult = { ok: true; recipients: Recipients } | { ok: false; error: string };
+
+/**
+ * Checks recipients edited by hand on the confirmation page. Unlike automatic parsing,
+ * the user's own addresses are allowed (they chose them); bridge addresses are not.
+ */
+export function validateEditedRecipients(input: unknown, cfg: GbdConfig): EditResult {
+  if (!input || typeof input !== "object") return { ok: false, error: "Expected { to, cc, bcc }." };
+  const obj = input as Record<string, unknown>;
+  const draft = emptyRecipients();
+  for (const field of ["to", "cc", "bcc"] as const) {
+    const list = obj[field] ?? [];
+    if (!Array.isArray(list) || list.some((a) => typeof a !== "string")) return { ok: false, error: `${field} must be a list of addresses.` };
+    for (const token of list as string[]) {
+      if (token.trim() === "") continue;
+      const address = extractAddress(token);
+      if (!isValidEmail(address)) return { ok: false, error: `Not a valid address: ${token.trim()}` };
+      if (isBridgeAddress(address, cfg)) return { ok: false, error: `${address} is the bridge address, not a recipient.` };
+      draft[field].push(address);
+    }
+  }
+  const recipients = cleanRecipients(draft, cfg, []);
+  if (recipients.to.length === 0) return { ok: false, error: "Add at least one To recipient." };
+  const total = recipients.to.length + recipients.cc.length + recipients.bcc.length;
+  if (total > MAX_EDITED_RECIPIENTS) return { ok: false, error: `At most ${MAX_EDITED_RECIPIENTS} recipients.` };
+  return { ok: true, recipients };
 }

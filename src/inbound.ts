@@ -148,6 +148,7 @@ export async function handleInbound(input: InboundInput, env: Env, deps: Inbound
       recipients: result.recipients,
       subject: outgoing.subject,
       inReplyTo: parsed.messageId,
+      delayMs: cfg.delaySeconds * 1000,
     });
     try {
       await provider.send(

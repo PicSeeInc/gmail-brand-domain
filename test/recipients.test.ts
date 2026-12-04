@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import example from "../config.example.yaml?raw";
 import { parseConfig } from "../src/config";
 import splitBridge from "./fixtures/config.split-bridge.yaml?raw";
-import { parseDirectives, parseForwardHeader, parseQuotedSender, resolveRecipients } from "../src/recipients";
+import { parseDirectives, parseForwardHeader, parseQuotedSender, resolveRecipients, validateEditedRecipients } from "../src/recipients";
 
 const cfg = parseConfig(example);
 
@@ -267,5 +267,27 @@ describe("resolveRecipients (forward)", () => {
   it("uses the reply quote when you reply to a mail that contains a forward", () => {
     const text = "Thanks!\n\nAmy <amy@client.example> 於 2026年12月2日週三 下午1:45寫道：\n\n> see below\n> ---------- Forwarded message ---------\n> From: x <x@y.example>";
     expect(resolveRecipients(text, cfg, OWN)).toMatchObject({ source: "quote", recipients: { to: ["amy@client.example"] } });
+  });
+});
+
+describe("validateEditedRecipients", () => {
+  it("normalizes, accepts display names and dedupes (To over Cc over Bcc)", () => {
+    expect(
+      validateEditedRecipients({ to: [" Amy <AMY@x.example> "], cc: ["amy@x.example", "b@x.example"], bcc: ["b@x.example", "c@x.example"] }, cfg),
+    ).toEqual({ ok: true, recipients: { to: ["amy@x.example"], cc: ["b@x.example"], bcc: ["c@x.example"] } });
+  });
+
+  it("allows the user's own address when added by hand", () => {
+    expect(validateEditedRecipients({ to: ["a@x.example"], cc: ["alice@gmail.example"] }, cfg)).toMatchObject({ ok: true });
+  });
+
+  it("rejects bad input", () => {
+    expect(validateEditedRecipients({ to: ["oops"] }, cfg)).toEqual({ ok: false, error: expect.stringContaining("oops") });
+    expect(validateEditedRecipients({ to: [], cc: ["a@x.example"] }, cfg)).toEqual({ ok: false, error: expect.stringContaining("To") });
+    expect(validateEditedRecipients({ to: ["gbd+gina@brand.example"] }, cfg)).toEqual({ ok: false, error: expect.stringContaining("bridge") });
+    expect(validateEditedRecipients({ to: "a@x.example" }, cfg).ok).toBe(false);
+    expect(validateEditedRecipients(null, cfg).ok).toBe(false);
+    const many = Array.from({ length: 51 }, (_, i) => `u${i}@x.example`);
+    expect(validateEditedRecipients({ to: many }, cfg)).toEqual({ ok: false, error: expect.stringContaining("50") });
   });
 });
