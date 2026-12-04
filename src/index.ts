@@ -10,8 +10,15 @@ export { PendingMail } from "./pending";
 const ROUTE = /^\/c\/([0-9a-f]{32})(?:\/(status|send|cancel|preview))?\/?$/;
 const NO_CACHE = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 
+/** The page only runs its own inline script, talks to this origin and frames its own preview. */
+const PAGE_CSP =
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
 function html(body: string, status = 200): Response {
-  return new Response(body, { status, headers: { ...NO_CACHE, "Content-Type": "text/html; charset=utf-8" } });
+  return new Response(body, {
+    status,
+    headers: { ...NO_CACHE, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": PAGE_CSP },
+  });
 }
 
 function json(record: PendingRecord, now: number): Response {

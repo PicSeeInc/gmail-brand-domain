@@ -66,20 +66,31 @@ on the recipient's side (`In-Reply-To` / `References` are preserved).
 
 ## Security
 
-- Only senders listed in the config are served. Others get no response at all.
+- Only senders listed in the config are served. Others get no response at all, and
+  their mail is dropped before it is parsed or any DNS lookup is made.
 - Every message must carry a valid **DKIM signature from the sender's own domain**
   (Gmail signs with `d=gmail.com`). The Worker verifies it itself with WebCrypto,
   fetching the public key over DNS-over-HTTPS. It does not trust
   `Authentication-Results` headers, which a sender can forge.
-- Messages with more than one `From` header are ignored.
+- Messages with more than one instance of any header the Worker reads (From, To,
+  Cc, Subject, Date, Message-ID, In-Reply-To, References, MIME-Version,
+  Content-Type, Content-Transfer-Encoding) or of any signed header are ignored,
+  and the Message-ID must be signed. Otherwise someone holding a copy of a signed
+  mail could put new headers on top: the parser would read those while the
+  signature still verifies.
 - The exact bridge address the mail was delivered to (including `+identity`) must
   appear in a signed `To` or `Cc` header, and the message may have only one `To`
   and one `Cc` field. This stops someone from re-sending an old signed mail you
   once sent them, or from switching the identity on the way. Each `Message-ID` is
   processed only once.
-- Messages over 20 MB are refused before parsing.
+- Messages over 20 MB are refused before parsing. The notice about it is sent at
+  most once an hour per user, since the sender is not authenticated yet.
 - Confirmation links contain a random 128-bit id. Only `POST` sends or cancels, so
   link scanners that open the page cannot trigger anything.
+- The confirmation page cannot be framed by other sites and only runs its own
+  script; the preview is sandboxed and loads nothing remote.
+- Keep the config private: it lists who may send. Give the SendGrid API key only
+  the Mail Send permission.
 
 ## Configuration
 

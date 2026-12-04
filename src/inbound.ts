@@ -1,5 +1,5 @@
 import PostalMime, { type Address } from "postal-mime";
-import { addressedToBridge, authorize } from "./auth";
+import { addressedToBridge, authorize, untrustedHeaders } from "./auth";
 import { htmlToText } from "./body";
 import { composeOutgoing } from "./compose";
 import { findDomain, loadConfig, ownAddresses, type GbdConfig } from "./config";
@@ -64,10 +64,17 @@ export async function handleInbound(input: InboundInput, env: Env, deps: Inbound
     return identity.displayName ? { email, name: identity.displayName } : { email };
   };
 
+  // Cheap check first: mail from anyone not on the list is dropped before parsing or DNS lookups.
+  const listed = dom.users.find((u) => u.email === input.envelopeFrom.trim().toLowerCase());
+  if (!listed) return { kind: "ignored", reason: `unauthorized sender ${input.envelopeFrom}` };
+
   if ((input.rawSize ?? 0) > MAX_RAW_SIZE) {
-    const user = dom.users.find((u) => u.email === input.envelopeFrom.trim().toLowerCase());
-    if (!user) return { kind: "ignored", reason: "oversized message from unknown sender" };
-    // Not authenticated yet: at worst a forged sender makes the user receive this notice.
+    const user = listed;
+    // Not authenticated yet, so a forged sender could trigger this notice: send at most one an hour.
+    const bucket = Math.floor(now() / 3_600_000);
+    if (!(await env.PENDING_MAIL.getByName(`oversize:${user.email}:${bucket}`).claimOnce())) {
+      return { kind: "ignored", reason: "oversized message (notice already sent this hour)" };
+    }
     const reason = `The mail is larger than ${MAX_RAW_SIZE / 1024 / 1024} MB. Share large attachments as a cloud link instead.`;
     await provider.send(errorMail({ from: noticeFrom(user), userEmail: user.email, subject: "(large mail)", reason })).catch((err) => console.error(err));
     return { kind: "rejected", reason };
@@ -92,9 +99,15 @@ export async function handleInbound(input: InboundInput, env: Env, deps: Inbound
   });
   if (!auth) return { kind: "ignored", reason: `unauthorized sender ${input.envelopeFrom}` };
   const { user, signature } = auth;
+
+  const problem = untrustedHeaders(
+    parsed.headers.map((h) => h.key),
+    signature,
+  );
+  if (problem) return { kind: "ignored", reason: `untrusted headers: ${problem}` };
   const from = noticeFrom(user);
 
-  if (parsed.messageId && !(await env.PENDING_MAIL.getByName(`seen:${parsed.messageId}`).claimOnce())) {
+  if (!(await env.PENDING_MAIL.getByName(`seen:${parsed.messageId}`).claimOnce())) {
     return { kind: "ignored", reason: `duplicate delivery of ${parsed.messageId}` };
   }
 

@@ -54,6 +54,10 @@ describe("confirmation page", () => {
     const res = await SELF.fetch(`${base}/c/${id}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
+    const csp = res.headers.get("content-security-policy") ?? "";
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain("connect-src 'self'");
     expect(res.headers.get("x-robots-tag")).toBe("noindex");
     const html = await res.text();
     expect(html).toContain(">Send now</button>");

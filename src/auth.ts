@@ -67,3 +67,22 @@ export function addressedToBridge(dom: DomainConfig, envelopeTo: string, headers
     (signature.signedHeaders.includes("cc") && matches(headers.cc))
   );
 }
+
+/** Headers the Worker reads; postal-mime takes the first instance, DKIM covers the last. */
+const SINGLE_HEADERS = ["from", "to", "cc", "subject", "date", "message-id", "in-reply-to", "references", "mime-version", "content-type", "content-transfer-encoding"];
+
+/**
+ * Why the message's headers can't be trusted, or null. Anyone holding a copy of a genuine
+ * signed mail could put new headers on top of it: the parser would read those while the
+ * signature still verifies. So every header we read, and every signed header, must appear
+ * at most once, and the Message-ID (used to drop repeats) must be signed.
+ */
+export function untrustedHeaders(headerNames: string[], signature: DkimResult): string | null {
+  const counts = new Map<string, number>();
+  for (const name of headerNames) counts.set(name, (counts.get(name) ?? 0) + 1);
+  for (const name of new Set([...SINGLE_HEADERS, ...signature.signedHeaders])) {
+    if ((counts.get(name) ?? 0) > 1) return `more than one ${name} header`;
+  }
+  if (!counts.get("message-id") || !signature.signedHeaders.includes("message-id")) return "Message-ID missing or not signed";
+  return null;
+}

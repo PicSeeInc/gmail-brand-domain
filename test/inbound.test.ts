@@ -146,10 +146,11 @@ describe("handleInbound", () => {
     expect(await env.GBD_PENDING.get(`pending/${ID}.json`)).toBeNull();
   });
 
-  it("rejects a replay that adds an unsigned To: bridge header on top", async () => {
+  it("ignores a replay that adds an unsigned To: bridge header on top, without mailing the user", async () => {
     const signed = await signer.sign(plainEml("Hi\r\n\r\nA <q@x.example> 於 2026年12月2日週三 下午1:45寫道：\r\n\r\n> hi\r\n", { to: "attacker@x.example" }));
     const outcome = await run("To: gbd@brand.example\r\n" + signed, "alice@gmail.example", "gbd@brand.example");
-    expect(outcome.kind).toBe("rejected");
+    expect(outcome.kind).toBe("ignored");
+    expect(provider.sent).toHaveLength(0);
     expect(await env.GBD_PENDING.get(`pending/${ID}.json`)).toBeNull();
   });
 
@@ -164,6 +165,49 @@ describe("handleInbound", () => {
     expect((await run(raw)).kind).toBe("queued");
     const second = await run(raw);
     expect(second).toEqual({ kind: "ignored", reason: expect.stringContaining("duplicate") });
+    expect(provider.sent).toHaveLength(1);
+  });
+
+  describe("replay hardening", () => {
+    // postal-mime reads the first instance of a header; DKIM covers the last. A copy of a
+    // genuine signed mail must not be re-sent by putting new headers on top of it.
+    const signedDirective = async () => signer.sign(freshDirectiveEml());
+
+    for (const header of ["Message-ID: <new-id@x.example>", "Subject: injected", "Content-Type: text/plain", "In-Reply-To: <x@x.example>", "Date: Mon, 1 Jan 2024 00:00:00 +0000"]) {
+      it(`ignores a signed mail with an extra ${header.split(":")[0]} on top`, async () => {
+        const raw = `${header}\r\n${await signedDirective()}`;
+        expect((await run(raw)).kind).toBe("ignored");
+        expect(provider.sent).toHaveLength(0);
+      });
+    }
+
+    it("ignores a mail whose Message-ID is not signed", async () => {
+      const raw = await signer.sign(freshDirectiveEml(), { headers: ["from", "to", "subject"] });
+      expect(await run(raw)).toEqual({ kind: "ignored", reason: expect.stringContaining("Message-ID") });
+    });
+
+    it("ignores a replayed copy even with a new Message-ID on top", async () => {
+      const raw = await signedDirective();
+      expect((await run(raw)).kind).toBe("queued");
+      expect((await run(`Message-ID: <again@x.example>\r\n${raw}`)).kind).toBe("ignored");
+    });
+  });
+
+  it("does not parse or verify mail from senders not on the list", async () => {
+    let lookups = 0;
+    const raw = await signer.sign(plainEml("to: a@x.example\r\n\r\nhi", { from: "stranger@gmail.example" }));
+    const res = await handleInbound({ raw, envelopeFrom: "stranger@gmail.example", envelopeTo: "gbd+gina@brand.example" }, env, {
+      provider,
+      now: () => NOW,
+      newId: () => ID,
+      resolveDkimKey: async (...a) => (lookups++, signer.resolver(...a)),
+    });
+    expect(res.kind).toBe("ignored");
+    expect(lookups).toBe(0);
+  });
+
+  it("sends at most one oversized-mail notice per user per hour", async () => {
+    for (let i = 0; i < 3; i++) await run("x", "dave@gmail.example", "gbd@brand.example", MAX_RAW_SIZE + 1);
     expect(provider.sent).toHaveLength(1);
   });
 
