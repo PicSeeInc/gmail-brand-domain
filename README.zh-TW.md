@@ -138,4 +138,4 @@ pnpm dev         # 本機執行 Worker；POST 原始郵件到 /cdn-cgi/handler/e
 
 ## 授權
 
-MIT
+[MIT](LICENSE)

@@ -166,4 +166,4 @@ in `src/providers/index.ts`.
 
 ## License
 
-MIT
+[MIT](LICENSE)
