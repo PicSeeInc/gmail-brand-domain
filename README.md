@@ -1,5 +1,7 @@
 # Gmail Brand Domains
 
+English | [繁體中文](README.zh-TW.md)
+
 Keep working in Gmail and keep sending as your own domain after Gmail drops
 "Send mail as" for third-party addresses (January 2027).
 
