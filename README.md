@@ -75,8 +75,12 @@ on the recipient's side (`In-Reply-To` / `References` are preserved).
 
 ## Security
 
-- Only senders listed in the config are served. Others get no response at all, and
-  their mail is dropped before it is parsed or any DNS lookup is made.
+- Only senders listed in the config are served, by the message's From address.
+  Others get no response at all, and their mail is dropped before any DNS lookup is
+  made. The SMTP envelope sender is not used: it is unsigned, and when you send
+  through a Gmail "Send mail as" alias for another Gmail address it is your main
+  account. So listing the alias's address is enough; confirmation and error mails
+  go to that address's inbox.
 - Every message must carry a valid **DKIM signature from the sender's own domain**
   (Gmail signs with `d=gmail.com`). The Worker verifies it itself with WebCrypto,
   fetching the public key over DNS-over-HTTPS. It does not trust
@@ -120,7 +124,7 @@ the domain of the bridge address you mailed: `gbd+hello@example.com` sends as
 | `domains[].domain` | (required) | A sending domain |
 | `domains[].bridgeDomain` | same as `domain` | Domain the bridge receives on. Lets you mail `gbd+service@relay.example` and send as `service@brand.example` |
 | `domains[].bridge` | `gbd` | Bridge mailbox local part on the bridge domain |
-| `domains[].users[].email` | (required) | Authorized Gmail address |
+| `domains[].users[].email` | (required) | Authorized Gmail address, matched against the From address. Confirmation and error mails go here |
 | `domains[].users[].identities` | (required) | Names (or `{ name, displayName }`) the user may send as on that domain; the first is the default |
 
 The older single-domain format (top-level `domain`, `bridge`, `users`) is still

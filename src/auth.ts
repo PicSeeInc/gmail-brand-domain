@@ -12,7 +12,6 @@ export function alignedSignature(results: DkimResult[], senderAddress: string): 
 }
 
 export interface AuthorizeInput {
-  envelopeFrom: string;
   headerFrom: string | undefined;
   /** Number of From header fields; more than one could hide an unsigned From. */
   fromHeaderCount: number;
@@ -20,14 +19,18 @@ export interface AuthorizeInput {
 }
 
 /**
- * Authorizes a sender only when it is listed in the config and the message carries a
- * valid DKIM signature from the sender's own domain (Gmail signs with d=gmail.com).
- * This does not depend on headers added by any relay, which a sender could forge.
+ * Authorizes a sender only when the From address is listed in the config and the message
+ * carries a valid DKIM signature from that address's own domain (Gmail signs with
+ * d=gmail.com). Gmail signs a From address only for its owner or for an account the owner
+ * verified as a "Send mail as" alias, so the alias case needs no special handling.
+ *
+ * The SMTP envelope sender is not compared: it is unsigned, so anyone can set it, and
+ * with a Gmail alias it is the sending account, not the From address. Nothing added by a
+ * relay is trusted either, since a sender could forge it.
  */
 export function authorize(dom: DomainConfig, input: AuthorizeInput): { user: UserConfig; signature: DkimResult } | null {
   if (!input.headerFrom || input.fromHeaderCount !== 1) return null;
-  const sender = input.envelopeFrom.trim().toLowerCase();
-  if (sender !== input.headerFrom.trim().toLowerCase()) return null;
+  const sender = input.headerFrom.trim().toLowerCase();
   const user = dom.users.find((u) => u.email === sender);
   if (!user) return null;
   const signature = alignedSignature(input.dkim, sender);

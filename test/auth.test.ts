@@ -8,7 +8,6 @@ const dom = parseConfig(example).domains[0];
 const GMAIL_OK: DkimResult = { valid: true, domain: "gmail.example", selector: "20230601", signedHeaders: ["to", "subject", "from"] };
 
 const input = (over: Partial<Parameters<typeof authorize>[1]> = {}) => ({
-  envelopeFrom: "alice@gmail.example",
   headerFrom: "Alice@gmail.example",
   fromHeaderCount: 1,
   dkim: [GMAIL_OK],
@@ -34,12 +33,8 @@ describe("authorize", () => {
     expect(r?.signature).toBe(GMAIL_OK);
   });
 
-  it("rejects when envelope from and header From differ", () => {
-    expect(authorize(dom, input({ envelopeFrom: "attacker@gmail.example" }))).toBeNull();
-  });
-
   it("rejects an unlisted sender even with a valid signature", () => {
-    expect(authorize(dom, input({ envelopeFrom: "x@gmail.example", headerFrom: "x@gmail.example" }))).toBeNull();
+    expect(authorize(dom, input({ headerFrom: "x@gmail.example" }))).toBeNull();
   });
 
   it("rejects without a valid aligned DKIM signature", () => {

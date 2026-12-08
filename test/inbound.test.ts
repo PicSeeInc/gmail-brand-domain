@@ -127,7 +127,9 @@ describe("handleInbound", () => {
 
   it("ignores a message signed by a different domain", async () => {
     const raw = await signer.sign(plainEml("to: a@x.example\r\n\r\nhi"), { domain: "evil.com" });
-    expect((await run(raw)).kind).toBe("ignored");
+    const outcome = await run(raw);
+    expect(outcome.kind).toBe("ignored");
+    expect(outcome).toMatchObject({ reason: expect.stringContaining("(signatures: evil.com") });
     expect(provider.sent).toHaveLength(0);
   });
 
@@ -193,17 +195,26 @@ describe("handleInbound", () => {
     });
   });
 
-  it("does not parse or verify mail from senders not on the list", async () => {
+  it("makes no DNS lookup for mail whose From is not on the list, even from a listed envelope sender", async () => {
     let lookups = 0;
     const raw = await signer.sign(plainEml("to: a@x.example\r\n\r\nhi", { from: "stranger@gmail.example" }));
-    const res = await handleInbound({ raw, envelopeFrom: "stranger@gmail.example", envelopeTo: "gbd+gina@brand.example" }, env, {
-      provider,
-      now: () => NOW,
-      newId: () => ID,
-      resolveDkimKey: async (...a) => (lookups++, signer.resolver(...a)),
-    });
-    expect(res.kind).toBe("ignored");
+    for (const envelopeFrom of ["stranger@gmail.example", "alice@gmail.example"]) {
+      const res = await handleInbound({ raw, envelopeFrom, envelopeTo: "gbd+gina@brand.example" }, env, {
+        provider,
+        now: () => NOW,
+        newId: () => ID,
+        resolveDkimKey: async (...a) => (lookups++, signer.resolver(...a)),
+      });
+      expect(res).toEqual({ kind: "ignored", reason: `unauthorized sender stranger@gmail.example (envelope ${envelopeFrom})` });
+    }
     expect(lookups).toBe(0);
+    expect(provider.sent).toHaveLength(0);
+  });
+
+  it("queues mail sent through a Gmail send-as alias, whose envelope sender is another account", async () => {
+    const raw = await signer.sign(plainEml("to: a@x.example\r\n\r\nhi", { from: "alice@gmail.example" }));
+    expect(await run(raw, "main-account@gmail.example")).toEqual({ kind: "queued", id: ID });
+    expect(provider.sent[0].recipients.to).toEqual(["alice@gmail.example"]);
   });
 
   it("sends at most one oversized-mail notice per user per hour", async () => {

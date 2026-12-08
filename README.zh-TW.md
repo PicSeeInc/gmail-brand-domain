@@ -61,7 +61,9 @@ Gmail 將在 2027 年 1 月停用第三方地址的「以這個地址寄送郵�
 
 ## 安全性
 
-- 只處理設定檔裡列出的寄件者。其他人的信完全不會得到回應，而且在解析信件或查詢 DNS 之前就會被丟棄。
+- 只處理設定檔裡列出的寄件者，以信件的 From 地址判斷。其他人的信完全不會得到回應，而且在查詢 DNS 之前就會被丟棄。
+  不看 SMTP 的 envelope 寄件者：它沒有簽章，而且用 Gmail「以這個地址寄送郵件」的別名寄出另一個 Gmail 地址時，
+  它會是你的主帳號。所以只要列出別名那個地址就好，確認信和錯誤通知都會寄到該地址的收件匣。
 - 每封信都必須帶有**寄件者自己網域的有效 DKIM 簽章**（Gmail 用 `d=gmail.com` 簽章）。
   Worker 自己用 WebCrypto 驗證，透過 DNS-over-HTTPS 取得公鑰，
   不信任寄件者可以偽造的 `Authentication-Results` 標頭。
@@ -93,7 +95,7 @@ Gmail 將在 2027 年 1 月停用第三方地址的「以這個地址寄送郵�
 | `domains[].domain` | （必填） | 寄件網域 |
 | `domains[].bridgeDomain` | 與 `domain` 相同 | 轉寄信箱收信的網域。例如寄到 `gbd+service@relay.example`，再以 `service@brand.example` 寄出 |
 | `domains[].bridge` | `gbd` | 轉寄信箱在收信網域上的帳號名稱 |
-| `domains[].users[].email` | （必填） | 授權的 Gmail 地址 |
+| `domains[].users[].email` | （必填） | 授權的 Gmail 地址，與信件的 From 地址比對。確認信和錯誤通知寄到這裡 |
 | `domains[].users[].identities` | （必填） | 這位使用者在該網域可以使用的身份名稱（或 `{ name, displayName }`），第一個為預設 |
 
 舊的單一網域格式（最上層的 `domain`、`bridge`、`users`）仍然可以使用。

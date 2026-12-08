@@ -64,13 +64,11 @@ export async function handleInbound(input: InboundInput, env: Env, deps: Inbound
     return identity.displayName ? { email, name: identity.displayName } : { email };
   };
 
-  // Cheap check first: mail from anyone not on the list is dropped before parsing or DNS lookups.
-  const listed = dom.users.find((u) => u.email === input.envelopeFrom.trim().toLowerCase());
-  if (!listed) return { kind: "ignored", reason: `unauthorized sender ${input.envelopeFrom}` };
-
   if ((input.rawSize ?? 0) > MAX_RAW_SIZE) {
-    const user = listed;
-    // Not authenticated yet, so a forged sender could trigger this notice: send at most one an hour.
+    // Too large to parse, so the From header is unknown: the unsigned envelope sender picks
+    // whom to tell. A forged sender could trigger this notice, so send at most one an hour.
+    const user = dom.users.find((u) => u.email === input.envelopeFrom.trim().toLowerCase());
+    if (!user) return { kind: "ignored", reason: `oversized message from unlisted sender ${input.envelopeFrom}` };
     const bucket = Math.floor(now() / 3_600_000);
     if (!(await env.PENDING_MAIL.getByName(`oversize:${user.email}:${bucket}`).claimOnce())) {
       return { kind: "ignored", reason: "oversized message (notice already sent this hour)" };
@@ -81,23 +79,39 @@ export async function handleInbound(input: InboundInput, env: Env, deps: Inbound
   }
 
   let parsed: Awaited<ReturnType<typeof PostalMime.parse>>;
-  let dkim: Awaited<ReturnType<typeof verifyDkim>>;
   try {
-    [parsed, dkim] = await Promise.all([
-      PostalMime.parse(input.raw),
-      verifyDkim(input.raw, deps.resolveDkimKey ?? dohKeyResolver, now()),
-    ]);
+    parsed = await PostalMime.parse(input.raw);
   } catch (err) {
     return { kind: "ignored", reason: `cannot parse: ${(err as Error).message}` };
   }
 
+  // The From address decides who is sending; with a Gmail "Send mail as" alias the envelope
+  // sender is a different account. Mail from anyone not on the list is dropped before any
+  // DNS lookup.
+  const headerFrom = parsed.from?.address ?? "";
+  const unauthorized: InboundOutcome = {
+    kind: "ignored",
+    reason: `unauthorized sender ${headerFrom || "(no From)"} (envelope ${input.envelopeFrom})`,
+  };
+  if (!dom.users.some((u) => u.email === headerFrom.trim().toLowerCase())) return unauthorized;
+
+  let dkim: Awaited<ReturnType<typeof verifyDkim>>;
+  try {
+    dkim = await verifyDkim(input.raw, deps.resolveDkimKey ?? dohKeyResolver, now());
+  } catch (err) {
+    return { kind: "ignored", reason: `cannot verify DKIM: ${(err as Error).message}` };
+  }
+
   const auth = authorize(dom, {
-    envelopeFrom: input.envelopeFrom,
     headerFrom: parsed.from?.address,
     fromHeaderCount: parsed.headers.filter((h) => h.key === "from").length,
     dkim,
   });
-  if (!auth) return { kind: "ignored", reason: `unauthorized sender ${input.envelopeFrom}` };
+  if (!auth) {
+    // Listed, so say why: this is the case to look for when a real user's mail goes missing.
+    const signers = dkim.map((r) => `${r.domain}${r.valid ? "" : " (invalid)"}`).join(", ") || "none";
+    return { kind: "ignored", reason: `${unauthorized.reason}: no single From with a valid aligned DKIM signature (signatures: ${signers})` };
+  }
   const { user, signature } = auth;
 
   const problem = untrustedHeaders(
